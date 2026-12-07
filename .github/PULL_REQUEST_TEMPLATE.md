@@ -14,3 +14,4 @@
 - [ ] New service or sub-tab: registered in `AzureClients::service()`, section descriptor written, `README.md` build lines updated
 - [ ] Visual change: screenshot or recording attached; colors go through `theme.rs`
 - [ ] `README.md` / `docs/` / `CONTEXT.md` updated if behaviour or vocabulary changed
+- [ ] User-facing change: a line under `## Unreleased` in `CHANGELOG.md`, naming the key or command to try

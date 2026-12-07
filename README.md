@@ -433,6 +433,7 @@ scripts/smoke.sh                             # offline pty run with a fake az (n
 - [`docs/SERVICES.md`](docs/SERVICES.md): what each service shows and why.
 - [`docs/DEMO.md`](docs/DEMO.md): the demo tenant, and how to add to it.
 - [`docs/adr/`](docs/adr): the design decisions.
+- [`CHANGELOG.md`](CHANGELOG.md): what changed in each release.
 - [`docs/RELEASING.md`](docs/RELEASING.md): how a release is cut.
 - [`docs/PORTED-FROM-NEBOTO.md`](docs/PORTED-FROM-NEBOTO.md): the core
   (event loop, lazy sections, search, macros, bookmarks, export, themes) is
