@@ -62,10 +62,23 @@ jobs:
           since=()
           last="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName 2>/dev/null || true)"
           if [ -n "$last" ]; then since=(--notes-start-tag "$last"); fi
+          # The tag's CHANGELOG.md section goes on top of the generated PR
+          # list (gh prepends --notes to it). tests/changelog.rs keeps the
+          # section there; if it is missing anyway the release still goes
+          # out, with the PR list alone.
+          awk -v h="## $GITHUB_REF_NAME " 'index($0, h) == 1 { on = 1; next } /^## / { on = 0 } on' \
+            CHANGELOG.md > "$RUNNER_TEMP/highlights.md"
+          highlights=()
+          if grep -q '[^[:space:]]' "$RUNNER_TEMP/highlights.md"; then
+            printf '## Highlights\n%s\n' "$(cat "$RUNNER_TEMP/highlights.md")" > "$RUNNER_TEMP/notes.md"
+            highlights=(--notes-file "$RUNNER_TEMP/notes.md")
+          else
+            echo "::warning::CHANGELOG.md has no $GITHUB_REF_NAME section; the notes are the PR list alone"
+          fi
           gh release create "$GITHUB_REF_NAME" \
             --repo "$GITHUB_REPOSITORY" \
             --title "$GITHUB_REF_NAME" \
-            --draft --verify-tag --generate-notes "${since[@]}" $prerelease
+            --draft --verify-tag --generate-notes "${since[@]}" "${highlights[@]}" $prerelease
 
   build:
     name: build ${{ matrix.target }}

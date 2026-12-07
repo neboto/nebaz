@@ -332,6 +332,9 @@ verbatim where the concept is unchanged.
 - **Copied files carry a one-line origin header**; the per-file table in
   `docs/PORTED-FROM-NEBOTO.md` is how a neboto fix gets ported deliberately.
   There is no sync.
+- **`CHANGELOG.md`**: a user-facing PR adds a line under `## Unreleased`
+  (the key or command to try, not the PR title); the release PR turns it
+  into the version's section, which becomes the release's Highlights.
 - **Counts rot**: say "the list in `ServiceType`", not "twelve sub-tabs".
 
 ## Key files
