@@ -95,6 +95,8 @@ Known leftovers and why they're accepted: none. The `lru 0.12` /
 #    protected (protect-main), so the bump goes through a PR and CI
 git switch -c release-v0.2.0 origin/main
 cargo set-version 0.2.0        # from cargo-edit; or edit Cargo.toml and run `cargo check`
+# CHANGELOG.md: rename `## Unreleased` to `## v0.2.0 — <date>` and read it
+# over; tests/changelog.rs fails until the new version has a section
 git commit -am "Release v0.2.0"
 git push -u origin release-v0.2.0
 gh pr create --fill --label skip-changelog
@@ -130,8 +132,15 @@ PR one label when you open it (`gh pr create --label …`): `bug`,
 `dependencies` / `github_actions` for build work. The release PR itself and
 pure chores get `skip-changelog`. Dependabot PRs are dropped by author. An
 unlabelled PR lands under "Other changes". The workflow publishes on its
-own, so check `gh release view vX.Y.Z` once it has, and put a short
-highlights paragraph on top with `gh release edit --notes-file`.
+own, so check `gh release view vX.Y.Z` once it has.
+
+**Highlights come from `CHANGELOG.md`.** Each user-facing PR adds a line
+under `## Unreleased`: what changed for someone using nebaz, naming the key
+or command to try, not the PR title. The release PR renames that heading
+to `## vX.Y.Z — YYYY-MM-DD`, and the workflow puts the section on top of
+the generated PR list as **Highlights** (`gh release create --notes-file`
+with `--generate-notes`). A missing section only warns there, but
+`tests/changelog.rs` fails CI on the release PR first.
 
 **Something failed mid-way?** The draft stays a draft with whichever assets
 made it. Fix the problem on `main`, then delete the draft and the tag and
@@ -222,5 +231,4 @@ scoop and winget are not set up.
 ## Not done yet
 
 Tracked as issues labelled `area:release`: Homebrew tap (#71), crates.io
-(#72), macOS signing (#73), musl builds (#74), a hand-kept CHANGELOG
-(#75; the label-grouped notes above are its first half). Windows scoop/winget packages and Authenticode signing are not done.
+(#72), macOS signing (#73), musl builds (#74). Windows scoop/winget packages and Authenticode signing are not done.

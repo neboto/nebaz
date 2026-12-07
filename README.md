@@ -46,7 +46,7 @@ all it needs, and a test fails the build if that ever changes. See
   services, resource groups and subscriptions. `⌫` comes back.
 - **Network access lens** (`N`) on a VM, NIC, subnet or NSG: the NSG rules
   that apply, in priority order with defaults, shadowed rules marked.
-- **Metrics** (`m`): Azure Monitor charts in the pane, a curated set per type.
+- **Metrics** (`m`): Azure Monitor charts in the pane, a curated set per type, with the change markers and the thresholds of the metric alerts watching the resource.
   On an Application Gateway with WAF, a Front Door profile or a WAF policy it
   is the WAF view: requests by action, the block rate and per-rule tables
   (`Tab` between them, `⏎` charts a rule, `d` back, `w` toggles with the
@@ -210,6 +210,9 @@ all).
 | `aca` | Container Apps | Apps (revisions), Environments (`acaenv`), Jobs (`acajob`, executions), Container groups (`aci`: Container Instances, each container's state and restarts) |
 | `redis` | Redis | Azure Cache for Redis, Managed Redis (`amr`) |
 | `sb` | Messaging | Service Bus namespaces, Event Hubs (`eh`) |
+| `logic` | Logic Apps | Consumption workflows: the definition's outline (never an input or a key), who may call the triggers, triggers and the latest runs; API connections (`apiconn`) with their status and the workflows that use them |
+| `eg` | Event Grid | Custom topics, system topics and domains: who may publish (⚠ keys from any IP), each one's event subscriptions with destination, filter, retry and dead-letter (⚠ when missing or not delivering); a domain's topics |
+| `apim` | API Management | Instances: tier and platform (stv1 flagged), VNet mode, custom domains and their certificates, TLS switches; APIs, products, backends and named values (never a value, a key or a backend credential) |
 | `changes` | Changes | Everything that changed recently: activity, deployments, health |
 | `audit` | Audit | Security findings over what is loaded |
 
@@ -430,6 +433,7 @@ scripts/smoke.sh                             # offline pty run with a fake az (n
 - [`docs/SERVICES.md`](docs/SERVICES.md): what each service shows and why.
 - [`docs/DEMO.md`](docs/DEMO.md): the demo tenant, and how to add to it.
 - [`docs/adr/`](docs/adr): the design decisions.
+- [`CHANGELOG.md`](CHANGELOG.md): what changed in each release.
 - [`docs/RELEASING.md`](docs/RELEASING.md): how a release is cut.
 - [`docs/PORTED-FROM-NEBOTO.md`](docs/PORTED-FROM-NEBOTO.md): the core
   (event loop, lazy sections, search, macros, bookmarks, export, themes) is

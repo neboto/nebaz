@@ -285,6 +285,31 @@ pub struct LazyStore {
     /// scaling plan id.
     pub avd_schedules: LazyMap<Vec<serde_json::Value>>,
 
+    // ── API Management (#159) ────────────────────────────────────────────
+    /// `GET {service}/apis`, keyed by instance id, capped, scrubbed.
+    pub apim_apis: LazyMap<Vec<serde_json::Value>>,
+    /// `GET {service}/products`, keyed by instance id, capped.
+    pub apim_products: LazyMap<Vec<serde_json::Value>>,
+    /// `GET {service}/backends`, keyed by instance id, credential values
+    /// and URL query strings removed.
+    pub apim_backends: LazyMap<Vec<serde_json::Value>>,
+    /// `GET {service}/namedValues`, keyed by instance id, every `value`
+    /// removed.
+    pub apim_named_values: LazyMap<Vec<serde_json::Value>>,
+
+    // ── Logic Apps (#159) ────────────────────────────────────────────────
+    /// `GET {workflow}/triggers`, keyed by workflow id, outlined.
+    pub logic_triggers: LazyMap<Vec<serde_json::Value>>,
+    /// `GET {workflow}/runs?$top=25`, keyed by workflow id, outcomes only.
+    pub logic_runs: LazyMap<Vec<serde_json::Value>>,
+
+    // ── Event Grid (#159) ────────────────────────────────────────────────
+    /// `GET {parent}/…/eventSubscriptions?$top=100`, keyed by topic, system
+    /// topic or domain id, outlined (no full webhook URL, no attribute value).
+    pub eg_subscriptions: LazyMap<Vec<serde_json::Value>>,
+    /// `GET {domain}/topics`, keyed by domain id: names and states.
+    pub eg_domain_topics: LazyMap<Vec<serde_json::Value>>,
+
     // ── Automation (#202) ────────────────────────────────────────────────
     /// `GET {account}/runbooks`, keyed by account id, scrubbed.
     pub aa_runbooks: LazyMap<Vec<serde_json::Value>>,

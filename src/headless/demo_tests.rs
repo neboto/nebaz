@@ -35,6 +35,34 @@ const PLANTED: &[(&str, &str)] = &[
     ("/providers/Microsoft.Sql/servers/sql-orders-prod/databases/", "not a type nebaz lists"),
     ("/Redis/redis-orders-cache", "6379"),
     ("/namespaces/sb-orders-prod", "dead"),
+    // data (#159): the orders gateway's api.contoso.com certificate is
+    // 12 days from expiry, its Status page product needs no key, and the
+    // partner key's Key Vault reference cannot be read; the legacy dev
+    // instance runs on stv1 with TLS 1.0 and 1.1 on, no minimum API
+    // version, and a SOAP API over plain http.
+    ("/service/apim-contoso-prod", "in 12 days"),
+    ("/service/apim-contoso-prod", "its APIs need no key"),
+    ("/service/apim-contoso-prod", "Forbidden"),
+    ("/service/apim-legacy-dev", "stv1"),
+    ("/service/apim-legacy-dev", "TLS 1."),
+    ("/service/apim-legacy-dev", "Minimum API version"),
+    ("/service/apim-legacy-dev", "plain http"),
+    // data (#159): la-orders-notify's Office 365 connection lost its
+    // token, so every run since fails; la-invoice-intake's request trigger
+    // takes any caller with its URL; la-legacy-ftp-sync is disabled.
+    ("/workflows/la-orders-notify", "Failed"),
+    ("/workflows/la-orders-notify", "6 failed"),
+    ("/workflows/la-orders-notify", "Unauthenticated"),
+    ("/workflows/la-invoice-intake", "signed URL"),
+    ("/workflows/la-legacy-ftp-sync", "Disabled"),
+    // data (#159): egt-orders-events takes access keys from any IP; its
+    // partner webhook never answered validation and its reports function
+    // has no dead-letter destination.
+    ("/topics/egt-orders-events", "any IP with an access key"),
+    ("/topics/egt-orders-events", "not delivering"),
+    ("/topics/egt-orders-events", "AwaitingManualAction"),
+    ("/topics/egt-orders-events", "none: an event still undelivered"),
+    ("/connections/office365-orders", "Error"),
     // data: vm-nva-01's backups fail (no network to the backup service).
     ("/vaults/rsv-contoso-prod", "vm-nva-01"),
     // network: the branch office's backup VPN tunnel is down.
@@ -144,6 +172,20 @@ const AUDIT_EXPECTED: &[&str] = &[
     "avd-personal-no-assignment",
     "avd-app-group-unpublished",
     "avd-agent-behind",
+    // data (#159): the legacy dev gateway runs on stv1 with TLS 1.0 and
+    // 1.1 on; the orders gateway's api.contoso.com certificate expires in
+    // 12 days.
+    "apim-retired-platform",
+    "apim-old-tls",
+    "apim-certificate-expiring",
+    // data (#159): office365-orders is not connected; la-invoice-intake's
+    // request trigger takes any caller with its URL.
+    "logic-connection-error",
+    "logic-trigger-sas-only",
+    // data (#159): egt-orders-events takes keys from any IP, its partner
+    // webhook waits on validation and its reports function has no dead-letter.
+    "eventgrid-local-auth-public",
+    "eventgrid-subscription-delivery",
     // core: github-actions-deploy holds User Access Administrator and
     // Contributor on the subscription.
     "sub-privileged-guest-or-sp",
@@ -270,6 +312,28 @@ async fn every_demo_row_opens_without_a_warning() {
         clean_but_listed.is_empty(),
         "these open clean now; take them out of WARNS_YET: {clean_but_listed:?}"
     );
+}
+
+/// The fixtures for the types that scrub before a row keeps the body
+/// carry `demo-planted-…` values (a workflow's action password and
+/// `?code=`, a run's SAS link and outputs, a connection's parameter
+/// values, a backend's header value, a webhook's full URL and a delivery
+/// attribute's value): none reaches a section `get`
+/// renders. (The row's kept body, what `e` shows, is each service's unit
+/// tests.)
+#[tokio::test]
+async fn no_planted_secret_reaches_get() {
+    for p in ["logic", "apiconn", "apim", "eg", "egst", "egd"] {
+        let rows = demo_ls(p).await;
+        assert!(!rows.is_empty(), "{p} has demo rows");
+        for id in rows.iter().filter_map(|r| r["id"].as_str()) {
+            let cli = demo_cli(&["get", id, "--in", p, "-o", "json"]);
+            let Some(Command::Get(args)) = &cli.command else { unreachable!() };
+            let out = get(&cli, args, OutputFormat::Json).await.unwrap_or_else(|f| panic!("get {id}: {}", f.message()));
+            // Never print `out`: on a failure it would hold the value.
+            assert!(!out.contains("demo-planted"), "{id}: a planted secret reached get");
+        }
+    }
 }
 
 #[tokio::test]

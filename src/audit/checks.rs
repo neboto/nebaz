@@ -22,6 +22,9 @@ use crate::azure::graph;
 use crate::azure::resource::{name_of_id, Resource};
 use crate::azure::service::JumpView;
 use crate::azure::services::aks::ClusterRow;
+use crate::azure::services::api_management::ApimServiceRow;
+use crate::azure::services::logic_apps::{ApiConnectionRow, WorkflowRow};
+use crate::azure::services::event_grid::{EventGridRow, EventSub};
 use crate::azure::services::app_service::SiteRow;
 use crate::azure::services::arc::{self, ArcClusterRow, ArcMachineRow};
 use crate::azure::services::virtual_desktop::{self as avd, AppGroupRow, HostPoolRow, SessionHost};
@@ -104,9 +107,15 @@ const ARC_MACHINES: &[V] = &[V::ArcMachines];
 const ARC_CLUSTERS: &[V] = &[V::ArcClusters];
 const HOST_POOLS: &[V] = &[V::HostPools];
 const AVD_APP_GROUPS: &[V] = &[V::AvdApplicationGroups];
+const APIM: &[V] = &[V::ApimServices];
+const LOGIC_WORKFLOWS: &[V] = &[V::LogicWorkflows];
+const API_CONNECTIONS: &[V] = &[V::ApiConnections];
+const EG_TOPICS: &[V] = &[V::EventGridTopics];
+const EG_SYSTEM_TOPICS: &[V] = &[V::EventGridSystemTopics];
+const EG_DOMAINS: &[V] = &[V::EventGridDomains];
 
 /// The checks, in display order (findings sort by severity anyway).
-pub static CHECKS: [Check; 89] = [
+pub static CHECKS: [Check; 96] = [
     // ── Network ──
     Check {
         id: "nsg-open-internet",
@@ -843,6 +852,65 @@ pub static CHECKS: [Check; 89] = [
         fix: "Add the group to the workspace its users subscribe to, or delete it if it is left over.",
         sources: &[AVD_APP_GROUPS],
         run: avd_app_group_unpublished,
+    },
+    // ── API Management (#159) ──
+    Check {
+        id: "apim-retired-platform",
+        title: "API Management on the retired stv1 platform",
+        why: "The stv1 compute platform was retired on 31 August 2024: an instance still on it runs without an SLA and can be shut down.",
+        fix: "Migrate the instance to stv2 (in place, or with a new subnet for one in a VNet).",
+        sources: &[APIM],
+        run: apim_retired_platform,
+    },
+    Check {
+        id: "apim-old-tls",
+        title: "API Management accepts TLS 1.0 / 1.1",
+        why: "TLS 1.0 and 1.1 (and SSL 3.0, 3DES) have known weaknesses; a gateway that accepts them, or uses them to backends, lets a downgraded connection through.",
+        fix: "Switch the old protocols and the 3DES cipher off under Protocols + ciphers, after checking no client still needs them.",
+        sources: &[APIM],
+        run: apim_old_tls,
+    },
+    Check {
+        id: "apim-certificate-expiring",
+        title: "API Management custom domain certificate expiring",
+        why: "When a custom hostname's certificate expires, clients calling that hostname fail the TLS handshake. A Key Vault certificate renews only if the reference has no version and the identity can read it.",
+        fix: "Renew the certificate (or fix the Key Vault reference so the instance picks up the renewed one).",
+        sources: &[APIM],
+        run: apim_certificate_expiring,
+    },
+    // ── Logic Apps (#159) ──
+    Check {
+        id: "logic-connection-error",
+        title: "Logic Apps API connection not connected",
+        why: "A workflow step that signs in through a broken API connection fails on every run until someone signs in again (an expired OAuth token, a changed password, a removed account).",
+        fix: "Open the connection's Edit API connection blade and authorize it again (or point it at a service account), then resubmit the failed runs.",
+        sources: &[API_CONNECTIONS],
+        run: logic_connection_error,
+    },
+    Check {
+        id: "logic-trigger-sas-only",
+        title: "Logic Apps request trigger callable from any IP",
+        why: "A Request trigger's callback URL carries its key (`sig`): anyone who has the URL, from anywhere, can start a run. Access control can limit callers to IP ranges or require an Entra ID token.",
+        fix: "Set the workflow's trigger access control to the callers' IP ranges (or only other logic apps), or add an Entra ID authorization policy; front a public endpoint with API Management.",
+        sources: &[LOGIC_WORKFLOWS],
+        run: logic_trigger_sas_only,
+    },
+    // ── Event Grid (#159) ──
+    Check {
+        id: "eventgrid-local-auth-public",
+        title: "Event Grid topic accepts access keys from any IP",
+        why: "With local auth on, an access key or a SAS token built from one publishes to the topic; with public access on and no inbound IP rule, it works from anywhere. A leaked key lets anyone inject events that every subscriber trusts.",
+        fix: "Disable local auth so publishers use Entra ID (the EventGrid Data Sender role), or restrict publishers to their IP ranges, or turn public access off and publish through a private endpoint.",
+        sources: &[EG_TOPICS, EG_DOMAINS],
+        run: eventgrid_local_auth_public,
+    },
+    Check {
+        id: "eventgrid-subscription-delivery",
+        title: "Event Grid subscription can lose events",
+        why: "A subscription whose provisioning failed, or that waits for a webhook's validation handshake, delivers nothing. One with no dead-letter destination drops an event for good once its retries or time to live run out, with no record of what was lost.",
+        fix: "Fix the endpoint and validate the webhook (or recreate the subscription); set a dead-letter destination (a storage blob container) on every subscription whose events matter.",
+        sources: &[EG_TOPICS, EG_SYSTEM_TOPICS, EG_DOMAINS],
+        run: eventgrid_subscription_delivery,
     },
 ];
 
@@ -2162,6 +2230,128 @@ fn avd_app_group_unpublished(check: &'static Check, input: &AuditInput, out: &mu
             );
         }
     }
+}
+
+fn apim_retired_platform(check: &'static Check, input: &AuditInput, out: &mut Vec<AuditFinding>) {
+    for s in input.of::<ApimServiceRow>(V::ApimServices) {
+        if s.on_retired_platform() {
+            out.push(
+                AuditFinding::about(check, Severity::High, s, "on stv1")
+                    .with_evidence(vec![format!("platformVersion: stv1 · sku: {}", s.sku_text())]),
+            );
+        }
+    }
+}
+
+fn apim_old_tls(check: &'static Check, input: &AuditInput, out: &mut Vec<AuditFinding>) {
+    for s in input.of::<ApimServiceRow>(V::ApimServices) {
+        let on = s.old_protocols_on();
+        if !on.is_empty() {
+            let what = if on.iter().any(|k| !k.contains("Backend")) { "clients" } else { "backends" };
+            out.push(
+                AuditFinding::about(check, Severity::Medium, s, format!("old protocols on ({what})"))
+                    .with_evidence(on.iter().map(|k| format!("{k}: true")).collect()),
+            );
+        }
+    }
+}
+
+fn apim_certificate_expiring(check: &'static Check, input: &AuditInput, out: &mut Vec<AuditFinding>) {
+    for s in input.of::<ApimServiceRow>(V::ApimServices) {
+        for (h, t) in s.certificates_expiring(input.now()) {
+            let (severity, note) = if t <= input.now() {
+                (Severity::High, format!("{} expired", h.host))
+            } else {
+                (Severity::Medium, format!("{} in {} days", h.host, (t - input.now() + 86_399) / 86_400))
+            };
+            out.push(AuditFinding::about(check, severity, s, note).with_evidence(vec![format!(
+                "{} · {} · expiry {}",
+                h.kind,
+                json::opt(h.source.clone()),
+                json::time(h.expiry.clone())
+            )]));
+        }
+    }
+}
+
+fn logic_connection_error(check: &'static Check, input: &AuditInput, out: &mut Vec<AuditFinding>) {
+    for c in input.of::<ApiConnectionRow>(V::ApiConnections) {
+        let broken = c.broken();
+        if let Some(first) = broken.first() {
+            out.push(
+                AuditFinding::about(check, Severity::Medium, c, format!("{} · {}", c.api_label(), first.status)).with_evidence(
+                    broken
+                        .iter()
+                        .map(|b| {
+                            format!(
+                                "{}: {}{}",
+                                b.target.as_deref().unwrap_or("status"),
+                                b.status,
+                                b.code.as_deref().map(|c| format!(" ({c})")).unwrap_or_default()
+                            )
+                        })
+                        .collect(),
+                ),
+            );
+        }
+    }
+}
+
+fn logic_trigger_sas_only(check: &'static Check, input: &AuditInput, out: &mut Vec<AuditFinding>) {
+    for w in input.of::<WorkflowRow>(V::LogicWorkflows) {
+        if w.is_enabled() && w.trigger_open() {
+            let names: Vec<String> = w.request_triggers().iter().map(|t| t.name.clone()).collect();
+            out.push(
+                AuditFinding::about(check, Severity::Low, w, format!("{} (Request)", names.join(", ")))
+                    .with_evidence(vec!["accessControl.triggers: no allowedCallerIpAddresses, no openAuthenticationPolicies".into()]),
+            );
+        }
+    }
+}
+
+fn eventgrid_local_auth_public(check: &'static Check, input: &AuditInput, out: &mut Vec<AuditFinding>) {
+    for view in [V::EventGridTopics, V::EventGridDomains] {
+        for t in input.of::<EventGridRow>(view) {
+            if t.open_to_keys() {
+                out.push(AuditFinding::about(check, Severity::Low, t, "local auth on, no inbound IP rule").with_evidence(vec![
+                    format!("publicNetworkAccess: {}", json::opt(t.public_network_access.clone())),
+                    "inboundIpRules: none".into(),
+                    format!("disableLocalAuth: {}", t.disable_local_auth.unwrap_or(false)),
+                ]));
+            }
+        }
+    }
+}
+
+fn eventgrid_subscription_delivery(check: &'static Check, input: &AuditInput, out: &mut Vec<AuditFinding>) {
+    let mut gaps = LazyGaps::default();
+    let lazy = input.lazy();
+    for view in [V::EventGridTopics, V::EventGridSystemTopics, V::EventGridDomains] {
+        for t in input.of::<EventGridRow>(view) {
+            let Some(items) = gaps.see(&t.base.name, lazy.and_then(|l| l.eg_subscriptions.get(&t.base.id))) else {
+                continue;
+            };
+            for s in items.iter().map(EventSub::from_outline) {
+                let (severity, reason, evidence) = if s.not_delivering() {
+                    (Severity::Medium, format!("{}: {}", s.name, s.provisioning), format!("provisioningState: {}", s.provisioning))
+                } else if s.dead_letter.is_none() {
+                    (
+                        Severity::Low,
+                        format!("{}: no dead-letter destination", s.name),
+                        format!("retryPolicy: {} attempts, {} min", s.attempts, s.ttl_minutes),
+                    )
+                } else {
+                    continue;
+                };
+                let name = format!("{}/{}", t.base.name, s.name);
+                out.push(
+                    AuditFinding::at(check, severity, &s.id, &name, t.location(), t.tags().clone(), reason)
+                        .with_evidence(vec![format!("destination: {}", s.destination_text()), evidence]),
+                );
+            }
+        }
+    }
+    gaps.note(check, "event subscriptions", "Subscriptions", out);
 }
 
 fn acr_anonymous_pull(check: &'static Check, input: &AuditInput, out: &mut Vec<AuditFinding>) {

@@ -457,6 +457,57 @@ pub(crate) fn all_mocks() -> Vec<Mock> {
             parse("StaticSiteRow", static_web_apps::StaticSiteRow::from_json(&simple("Microsoft.Web/staticSites/swa-1"), t)),
         ),
         m(
+            JumpView::ApimServices,
+            "ApimServiceRow",
+            parse(
+                "ApimServiceRow",
+                crate::azure::services::api_management::ApimServiceRow::from_json(
+                    &simple("Microsoft.ApiManagement/service/apim-1"),
+                    t,
+                ),
+            ),
+        ),
+        m(
+            JumpView::LogicWorkflows,
+            "WorkflowRow",
+            parse(
+                "WorkflowRow",
+                crate::azure::services::logic_apps::WorkflowRow::from_json(&simple("Microsoft.Logic/workflows/la-1"), t),
+            ),
+        ),
+        m(
+            JumpView::ApiConnections,
+            "ApiConnectionRow",
+            parse(
+                "ApiConnectionRow",
+                crate::azure::services::logic_apps::ApiConnectionRow::from_json(&simple("Microsoft.Web/connections/conn-1"), t),
+            ),
+        ),
+        m(
+            JumpView::EventGridTopics,
+            "EventGridRow",
+            parse(
+                "EventGridRow",
+                crate::azure::services::event_grid::EventGridRow::from_json(&simple("Microsoft.EventGrid/topics/egt-1"), t),
+            ),
+        ),
+        m(
+            JumpView::EventGridSystemTopics,
+            "EventGridRow",
+            parse(
+                "EventGridRow",
+                crate::azure::services::event_grid::EventGridRow::from_json(&simple("Microsoft.EventGrid/systemTopics/st-1"), t),
+            ),
+        ),
+        m(
+            JumpView::EventGridDomains,
+            "EventGridRow",
+            parse(
+                "EventGridRow",
+                crate::azure::services::event_grid::EventGridRow::from_json(&simple("Microsoft.EventGrid/domains/egd-1"), t),
+            ),
+        ),
+        m(
             JumpView::AppServicePlans,
             "PlanRow",
             parse("PlanRow", app_service::PlanRow::from_json(&simple("Microsoft.Web/serverfarms/plan-1"), t)),

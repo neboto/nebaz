@@ -5,7 +5,7 @@
 use super::*;
 use crate::audit::{run, RowKind};
 use crate::azure::services::{
-    aks, app_service, arc, backup, compute, deployment_stacks, deployments, container_apps, container_registry, cosmos, directory, edge, firewall, foundry, hybrid,
+    aks, api_management, logic_apps, app_service, arc, backup, compute, deployment_stacks, deployments, container_apps, container_registry, cosmos, directory, edge, firewall, foundry, hybrid,
     governance, keyvault, messaging, network, network_edge, network_hub, network_private, postgres_mysql, power_platform, redis, scale_sets,
     sql, storage, virtual_desktop,
 };
@@ -1684,4 +1684,107 @@ fn stack_checks_read_the_unmanage_action_deny_mode_and_resource_lists() {
     let failed = one("stack-failed-resources");
     assert_eq!(findings(&failed), vec![("broken".to_string(), Severity::Low)]);
     assert_eq!(failed[0].evidence, vec!["r: SkuNotAvailable: no capacity".to_string()]);
+}
+
+fn apim(name: &str, platform: &str, tls10: &str, expiry_secs: Option<i64>) -> Box<dyn Resource> {
+    let mut hostnames = vec![json!({"type": "Proxy", "hostName": format!("{name}.gateway.example"), "certificateSource": "BuiltIn"})];
+    if let Some(t) = expiry_secs {
+        hostnames.push(json!({"type": "Proxy", "hostName": format!("api.{name}.example"), "certificateSource": "KeyVault",
+                              "certificate": {"expiry": crate::azure::metrics::iso_utc(t), "subject": "CN=api"}}));
+    }
+    let props = json!({"platformVersion": platform, "hostnameConfigurations": hostnames,
+        "customProperties": {"Microsoft.WindowsAzure.ApiManagement.Gateway.Security.Protocols.Tls10": tls10,
+                             "Microsoft.WindowsAzure.ApiManagement.Gateway.Security.Protocols.Tls11": "false"}});
+    let mut v = body(&format!("Microsoft.ApiManagement/service/{name}"), props);
+    v["sku"] = json!({"name": "Developer", "capacity": 1});
+    boxed(api_management::ApimServiceRow::from_json(&v, None))
+}
+
+#[test]
+fn api_management_flags_stv1_old_tls_and_a_certificate_near_or_past_expiry() {
+    let day = 86_400;
+    let lists = vec![(
+        V::ApimServices,
+        vec![
+            apim("apim-old", "stv1", "True", Some(NOW + 5 * day)),
+            apim("apim-ok", "stv2", "False", Some(NOW + 200 * day)),
+            apim("apim-lapsed", "stv2.1", "false", Some(NOW - day)),
+        ],
+    )];
+    assert_eq!(findings(&audit("apim-retired-platform", &lists, None)), [("apim-old".to_string(), Severity::High)]);
+    assert_eq!(findings(&audit("apim-old-tls", &lists, None)), [("apim-old".to_string(), Severity::Medium)]);
+    let mut certs = findings(&audit("apim-certificate-expiring", &lists, None));
+    certs.sort();
+    assert_eq!(certs, [("apim-lapsed".to_string(), Severity::High), ("apim-old".to_string(), Severity::Medium)]);
+}
+
+fn workflow(name: &str, state: &str, access: serde_json::Value) -> Box<dyn Resource> {
+    let props = json!({"state": state, "accessControl": access,
+        "definition": {"triggers": {"manual": {"type": "Request", "kind": "Http"}}, "actions": {}}});
+    boxed(logic_apps::WorkflowRow::from_json(&body(&format!("Microsoft.Logic/workflows/{name}"), props), None))
+}
+
+fn api_connection(name: &str, status: &str) -> Box<dyn Resource> {
+    let props = json!({"api": {"name": "office365", "displayName": "Office 365 Outlook"},
+        "statuses": [{"status": status, "target": "token", "error": {"code": "Unauthenticated"}}]});
+    boxed(logic_apps::ApiConnectionRow::from_json(&body(&format!("Microsoft.Web/connections/{name}"), props), None))
+}
+
+#[test]
+fn logic_apps_flag_a_broken_connection_and_an_open_request_trigger() {
+    let lists = vec![
+        (V::ApiConnections, vec![api_connection("office365-ok", "Connected"), api_connection("office365-bad", "Error")]),
+        (
+            V::LogicWorkflows,
+            vec![
+                workflow("la-open", "Enabled", json!({})),
+                workflow("la-off", "Disabled", json!({})),
+                workflow("la-ranged", "Enabled", json!({"triggers": {"allowedCallerIpAddresses": [{"addressRange": "10.0.0.0/8"}]}})),
+            ],
+        ),
+    ];
+    let broken = audit("logic-connection-error", &lists, None);
+    assert_eq!(findings(&broken), [("office365-bad".to_string(), Severity::Medium)]);
+    assert_eq!(broken[0].evidence, vec!["token: Error (Unauthenticated)".to_string()]);
+    assert_eq!(findings(&audit("logic-trigger-sas-only", &lists, None)), [("la-open".to_string(), Severity::Low)]);
+}
+
+fn eg(provider_path: &str, properties: Value) -> Box<dyn Resource> {
+    boxed(crate::azure::services::event_grid::EventGridRow::from_json(&body(provider_path, properties), None))
+}
+
+#[test]
+fn event_grid_flags_an_open_topic_and_subscriptions_that_lose_events() {
+    use crate::azure::services::event_grid::subscription_outline;
+    let lists = vec![
+        (
+            V::EventGridTopics,
+            vec![
+                eg("Microsoft.EventGrid/topics/egt-open", json!({"publicNetworkAccess": "Enabled"})),
+                eg("Microsoft.EventGrid/topics/egt-entra", json!({"publicNetworkAccess": "Enabled", "disableLocalAuth": true})),
+                eg("Microsoft.EventGrid/topics/egt-unvisited", json!({"publicNetworkAccess": "Disabled"})),
+            ],
+        ),
+        (V::EventGridSystemTopics, vec![eg("Microsoft.EventGrid/systemTopics/st-blobs", json!({"topicType": "Microsoft.Storage.StorageAccounts"}))]),
+        (V::EventGridDomains, vec![]),
+    ];
+    assert_eq!(findings(&audit("eventgrid-local-auth-public", &lists, None)), [("egt-open".to_string(), Severity::Low)]);
+
+    let sub = |name: &str, state: &str, dead_letter: bool| {
+        let mut p = json!({"provisioningState": state, "destination": {"endpointType": "WebHook", "properties": {"endpointBaseUrl": "https://hook.example/x"}}});
+        if dead_letter {
+            p["deadLetterDestination"] = json!({"endpointType": "StorageBlob", "properties": {"resourceId": id("Microsoft.Storage/storageAccounts/stdl"), "blobContainerName": "dl"}});
+        }
+        subscription_outline(&json!({"id": format!("x/eventSubscriptions/{name}"), "name": name, "properties": p}))
+    };
+    let mut lazy = LazyStore::new(0);
+    lazy.eg_subscriptions.apply(id("Microsoft.EventGrid/topics/egt-open"), Ok(vec![sub("to-partner", "AwaitingManualAction", false), sub("safe", "Succeeded", true)]));
+    lazy.eg_subscriptions.apply(id("Microsoft.EventGrid/topics/egt-entra"), Ok(vec![]));
+    lazy.eg_subscriptions.apply(id("Microsoft.EventGrid/systemTopics/st-blobs"), Ok(vec![sub("to-func", "Succeeded", false)]));
+    let rows = audit("eventgrid-subscription-delivery", &lists, Some(&lazy));
+    assert_eq!(
+        findings(&rows),
+        [("egt-open/to-partner".to_string(), Severity::Medium), ("st-blobs/to-func".to_string(), Severity::Low)]
+    );
+    assert!(notes(&rows).iter().any(|n| n.contains("1 of 4 not checked")), "{:?}", notes(&rows));
 }

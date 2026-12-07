@@ -123,6 +123,49 @@ pub static FIXTURES: &[Fixture] = &[
     ),
     // ── Messaging ──
     fx!("data", "/subscriptions/{{prod}}/providers/Microsoft.ServiceBus/namespaces", "sb-namespaces-prod.json"),
+    // ── API Management (#159): the orders gateway (a certificate near
+    //    expiry, an open product, a Key Vault reference it cannot read)
+    //    and a legacy dev instance on the retired stv1 platform ──
+    fx!("data", "/subscriptions/{{prod}}/providers/Microsoft.ApiManagement/service", "apim-services.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-orders-prod/providers/Microsoft.ApiManagement/service/apim-contoso-prod/apis", "apim-contoso-prod.apis.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-orders-prod/providers/Microsoft.ApiManagement/service/apim-contoso-prod/products", "apim-contoso-prod.products.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-orders-prod/providers/Microsoft.ApiManagement/service/apim-contoso-prod/backends", "apim-contoso-prod.backends.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-orders-prod/providers/Microsoft.ApiManagement/service/apim-contoso-prod/namedValues", "apim-contoso-prod.named-values.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-orders-prod/providers/Microsoft.ApiManagement/service/apim-contoso-prod", "apim-contoso-prod.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-legacy-prod/providers/Microsoft.ApiManagement/service/apim-legacy-dev/apis", "apim-legacy-dev.apis.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-legacy-prod/providers/Microsoft.ApiManagement/service/apim-legacy-dev", "apim-legacy-dev.json"),
+    // ── Logic Apps (#159): the late-orders mailer whose Office 365
+    //    connection lost its token (every run since fails), the invoice
+    //    intake callable from any IP with its URL, and a disabled legacy
+    //    sync. API connections list per resource group ──
+    fx!("data", "/subscriptions/{{prod}}/providers/Microsoft.Logic/workflows", "logic-workflows.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-orders-prod/providers/Microsoft.Logic/workflows/la-orders-notify/triggers", "la-orders-notify.triggers.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-orders-prod/providers/Microsoft.Logic/workflows/la-orders-notify/runs", "la-orders-notify.runs.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-orders-prod/providers/Microsoft.Logic/workflows/la-orders-notify", "la-orders-notify.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-orders-prod/providers/Microsoft.Logic/workflows/la-invoice-intake/triggers", "la-invoice-intake.triggers.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-orders-prod/providers/Microsoft.Logic/workflows/la-invoice-intake/runs", "la-invoice-intake.runs.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-orders-prod/providers/Microsoft.Logic/workflows/la-invoice-intake", "la-invoice-intake.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-legacy-prod/providers/Microsoft.Logic/workflows/la-legacy-ftp-sync/triggers", "la-legacy-ftp-sync.triggers.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-legacy-prod/providers/Microsoft.Logic/workflows/la-legacy-ftp-sync/runs", "la-legacy-ftp-sync.runs.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-legacy-prod/providers/Microsoft.Logic/workflows/la-legacy-ftp-sync", "la-legacy-ftp-sync.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-orders-prod/providers/Microsoft.Web/connections", "api-connections-rg-orders-prod.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-orders-prod/providers/Microsoft.Web/connections/office365-orders", "office365-orders.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-orders-prod/providers/Microsoft.Web/connections/servicebus-orders", "servicebus-orders.json"),
+    // ── Event Grid (#159): the invoices system topic on the orders storage
+    //    account, queueing new PDFs (dead-lettered); the orders topic that
+    //    takes keys from any IP, whose partner webhook never validated and
+    //    whose reports function has no dead-letter; the tenant domain,
+    //    Entra ID only and ranged ──
+    fx!("data", "/subscriptions/{{prod}}/providers/Microsoft.EventGrid/systemTopics", "eg-system-topics.json"),
+    fx!("data", "/subscriptions/{{prod}}/providers/Microsoft.EventGrid/topics", "eg-topics.json"),
+    fx!("data", "/subscriptions/{{prod}}/providers/Microsoft.EventGrid/domains", "eg-domains.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-orders-prod/providers/Microsoft.EventGrid/systemTopics/st-orders-invoices/eventSubscriptions", "st-orders-invoices.subscriptions.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-orders-prod/providers/Microsoft.EventGrid/systemTopics/st-orders-invoices", "st-orders-invoices.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-orders-prod/providers/Microsoft.EventGrid/topics/egt-orders-events/providers/Microsoft.EventGrid/eventSubscriptions", "egt-orders-events.subscriptions.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-orders-prod/providers/Microsoft.EventGrid/topics/egt-orders-events", "egt-orders-events.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-platform-prod/providers/Microsoft.EventGrid/domains/egd-tenant-events/providers/Microsoft.EventGrid/eventSubscriptions", "egd-tenant-events.subscriptions.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-platform-prod/providers/Microsoft.EventGrid/domains/egd-tenant-events/topics", "egd-tenant-events.topics.json"),
+    fx!("data", "/subscriptions/{{prod}}/resourceGroups/rg-platform-prod/providers/Microsoft.EventGrid/domains/egd-tenant-events", "egd-tenant-events.json"),
     fx!(
         "data",
         "/subscriptions/{{prod}}/resourceGroups/rg-orders-prod/providers/Microsoft.ServiceBus/namespaces/sb-orders-prod/networkRuleSets/default",

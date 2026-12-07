@@ -215,6 +215,32 @@ const STATIC_SITE: &[MetricSpec] = &[
     m("BytesSent", "Bytes sent", Total),
     m("FunctionErrors", "Function errors", Total),
 ];
+/// An API Management instance (#159): gateway requests, how busy its
+/// units are (`Capacity`, not reported on Consumption), and the time a
+/// call spends end to end and at the backend.
+const APIM: &[MetricSpec] = &[
+    m("Requests", "Requests", Total),
+    m("Capacity", "Capacity", Avg),
+    m("Duration", "Duration", Avg),
+    m("BackendDuration", "Backend duration", Avg),
+];
+/// A Consumption Logic Apps workflow (#159): runs started and failed,
+/// how long a run takes, and failed triggers.
+const LOGIC_WORKFLOW: &[MetricSpec] = &[
+    m("RunsStarted", "Runs started", Total),
+    m("RunsFailed", "Runs failed", Total),
+    m("RunLatency", "Run latency", Avg),
+    m("TriggersFailed", "Triggers failed", Total),
+];
+/// An Event Grid topic, system topic or domain (#159): events in, events
+/// delivery failed on, dead-lettered and dropped.
+const EVENT_GRID: &[MetricSpec] = &[
+    m("PublishSuccessCount", "Published", Total),
+    m("MatchedEventCount", "Matched", Total),
+    m("DeliveryAttemptFailCount", "Delivery failures", Total),
+    m("DeadLetteredCount", "Dead-lettered", Total),
+    m("DroppedEventCount", "Dropped", Total),
+];
 const APP_SERVICE_PLAN: &[MetricSpec] = &[
     m("CpuPercentage", "CPU", Avg),
     m("MemoryPercentage", "Memory", Avg),
@@ -474,6 +500,9 @@ pub fn curated_metrics(id: &str) -> &'static [MetricSpec] {
         ("microsoft.app", ["containerapps"]) => CONTAINER_APP,
         ("microsoft.web", ["sites"]) | ("microsoft.web", ["sites", "slots"]) => WEB_SITE,
         ("microsoft.web", ["staticsites"]) => STATIC_SITE,
+        ("microsoft.apimanagement", ["service"]) => APIM,
+        ("microsoft.logic", ["workflows"]) => LOGIC_WORKFLOW,
+        ("microsoft.eventgrid", ["topics"]) | ("microsoft.eventgrid", ["systemtopics"]) | ("microsoft.eventgrid", ["domains"]) => EVENT_GRID,
         ("microsoft.automation", ["automationaccounts"]) => AUTOMATION_ACCOUNT,
         ("microsoft.web", ["serverfarms"]) => APP_SERVICE_PLAN,
         ("microsoft.sql", ["servers", "databases"]) => SQL_DATABASE,
