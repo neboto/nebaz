@@ -11,12 +11,15 @@ section here.
 
 ## Unreleased
 
+## v0.11.0 — 2026-12-07
+
 - **API Management** (`@apim`): instances with their network, hostnames and certificate expiry, TLS settings, and on demand their APIs, products, backends and named values. A named value's value, certificate passwords and backend credentials are never kept.
 - **Logic Apps** (`@logic`, `@apiconn`): Consumption workflows with an outline of their definition, who may call the trigger, trigger state and the last 25 runs; API connections with their status and the workflows that use them. Action bodies, headers and parameter values are never kept.
 - **Event Grid** (`@eg`, `@egst`, `@egd`): topics, system topics and domains, and on demand each one's event subscriptions: where they deliver (`⏎` opens it), filter, retries and dead-letter, with `⚠` when one is not delivering or has no dead-letter. Access keys and a webhook's full URL are never read.
 - **`@audit`**: two Event Grid checks, a topic that takes keys from any IP and a subscription that is not delivering or drops what it cannot deliver. `r` also reads the event subscriptions it needs.
 - **Charts** (`m`): a metric alert that watches the resource draws its threshold on the matching chart; a rule the chart would misread (dynamic, per dimension, another aggregation) is named, not drawn.
-- **This changelog.**
+- **This changelog** (`CHANGELOG.md`); its section for each release now heads the release notes.
+- `url` 2.5.9 for RUSTSEC-2026-0592.
 
 ## v0.10.0 — 2026-11-19
 
