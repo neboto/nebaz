@@ -114,12 +114,14 @@ impl App {
             let provider = self.azure_clients.service(view.service());
             let tx = event_tx.clone();
             let sub = sub.clone();
-            tokio::spawn(async move {
+            let task = tokio::spawn(async move {
                 let result = audit::load_source(provider, view).await;
                 let apply: Box<dyn FnOnce(&mut App) + Send> =
                     Box::new(move |app: &mut App| app.audit_source_landed(view, &sub, result));
                 let _ = tx.send(Event::Lazy(LazyApply { epoch, apply }));
             });
+            // Epoch-stamped like a lazy read, and stopped with them on a switch.
+            self.lazy.track(task.abort_handle());
         }
         self.rerun_audit(); // the pending checks now read "loading…"
         self.audit_progress_message();

@@ -190,6 +190,25 @@ async fn a_source_landing_after_a_subscription_switch_is_dropped() {
     assert!(h.app.cache.get_ref(&ServiceType::Storage, SUB_DEV, Some("accounts")).is_none());
 }
 
+/// The switch also stops the calls themselves, not just their results:
+/// `r`'s source loads and its capped lazy reads were paging ARM until they
+/// finished (#254; neboto-tui#373).
+#[tokio::test]
+async fn a_subscription_switch_aborts_what_r_had_in_flight() {
+    let mut h = Harness::new().await;
+    h.open(JumpView::Audit).await;
+    h.press(KeyCode::Char('r')).await;
+    let in_flight = h.app.lazy.tasks_in_flight();
+    assert!(in_flight.len() > h.app.audit.loading.len(), "source loads and lazy reads: {}", in_flight.len());
+    assert!(in_flight.iter().all(|t| !t.is_finished()), "offline, nothing finishes on its own");
+    h.send(Event::SubscriptionSwitchRequested {
+        subscription_id: SUB_PROD.to_string(),
+    })
+    .await;
+    h.settle().await;
+    assert!(in_flight.iter().all(|t| t.is_finished()), "every task was aborted");
+}
+
 #[tokio::test]
 async fn a_failed_source_is_one_status_error_and_its_checks_stay_not_checked() {
     let mut h = Harness::new().await;

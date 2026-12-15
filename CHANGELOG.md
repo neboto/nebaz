@@ -12,6 +12,7 @@ section here.
 ## Unreleased
 
 - **Search** (`/`): a new query lands on its best match, not on the row you were on that still matches. A page streaming in, watch or a sort still keeps your row.
+- Switching subscription (`P`) stops the reads still running for the one you left, including what `r` in `@audit` started, instead of letting them page ARM to the end.
 - **`--debug FILE`** (the TUI or any subcommand): one line per request with its path, api-version, status, timing, request ids and the error's code and message; `grep status=4` finds the failing call. Never a token, a query value or a response body; the file is owner-only. A pane split out with `|` logs to the same file.
 
 ## v0.11.0 — 2026-12-07
