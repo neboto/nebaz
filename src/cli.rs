@@ -90,6 +90,12 @@ pub struct Cli {
     /// with the subcommands too (`nebaz --demo ls vm`).
     #[arg(long, global = true)]
     pub demo: bool,
+
+    /// Append one line per request to FILE: the path, api-version, status,
+    /// timing, request ids and an error's code and message. Never a token,
+    /// a query value or a response body. Created owner-only.
+    #[arg(long, global = true, value_name = "FILE")]
+    pub debug: Option<std::path::PathBuf>,
 }
 
 /// The one-shot subcommands. Each makes the same read-only calls the TUI
@@ -344,6 +350,7 @@ mod tests {
             show_keys: false,
             no_update_check: false,
             demo: false,
+            debug: None,
         }
     }
 

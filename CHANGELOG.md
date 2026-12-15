@@ -11,6 +11,8 @@ section here.
 
 ## Unreleased
 
+- **`--debug FILE`** (the TUI or any subcommand): one line per request with its path, api-version, status, timing, request ids and the error's code and message; `grep status=4` finds the failing call. Never a token, a query value or a response body; the file is owner-only. A pane split out with `|` logs to the same file.
+
 ## v0.11.0 — 2026-12-07
 
 - **API Management** (`@apim`): instances with their network, hostnames and certificate expiry, TLS settings, and on demand their APIs, products, backends and named values. A named value's value, certificate passwords and backend credentials are never kept.
