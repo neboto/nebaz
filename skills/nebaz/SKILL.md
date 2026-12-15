@@ -30,6 +30,7 @@ nebaz get graph:/servicePrincipals/00000000-0000-0000-0000-000000000000 -o md
 nebaz changes --since 6h --hide-noise -o json
 nebaz audit --fail-on high -o json
 nebaz doctor -o json
+nebaz --debug /tmp/nebaz.log ls eg -o json
 ```
 
 ## `services` — the catalogue
@@ -152,6 +153,7 @@ Pass `-o json` (the default) or `-o md` for text to reason over.
 - `get`, several ids: `{"schema", "subscription", "count", "resources": [ <the one-id shape without schema/subscription> ]}`
 - `audit`: `{"schema", "subscription", "location", "count", "findings": [{"severity", "check", "title", "resource_id", "resource_name", "location", "reason", "evidence", "remediation"}], "not_checked": [{"check", "title", "status", "reason"}]}`
 - `doctor`: `{"schema", "ok", "checks": [{"name", "status", "detail", "hint"}]}`: status is ok, info, warn, fail or skip; exit 1 when one failed. Run it when every other command fails with a connection or certificate error.
+- `--debug FILE` (any command): appends one `key=value` line per request (`path=`, `api-version=`, `status=`, `ms=`, `request-id=`, `correlation-id=`, `code=`, `error=`); `grep status=4 FILE` names the failing call and its ARM error. Tokens, query values and response bodies are never written.
 
 Section values mirror the UI: human-readable labels and formatted values,
 not raw ARM fields. A group heading becomes a nested object, verbatim text

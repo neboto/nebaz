@@ -55,6 +55,7 @@ impl App {
             endpoint: self.azure_clients.current_endpoint(),
             demo: self.azure_clients.is_demo(),
             watch: self.watch.enabled,
+            debug: crate::debug_log::path().and_then(|p| p.to_str()),
         };
         let nebaz = crate::split::nebaz_command(&exe, &session, place.as_deref());
 
