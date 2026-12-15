@@ -418,16 +418,25 @@ fn client_options() -> ClientOptions {
 
 /// The pipeline over `options`, with the crate's name and version for the
 /// SDK's `User-Agent` token and `per_call` policies (read-only, bearer)
-/// ahead of the SDK's own.
+/// ahead of the SDK's own. With `--debug` on, the log's policy takes the
+/// per-try slot, after the retry policy, so each attempt gets a line
+/// (`src/debug_log.rs`).
 fn build_pipeline(options: ClientOptions, per_call: Vec<Arc<dyn Policy>>) -> Pipeline {
     Pipeline::new(
         Some(env!("CARGO_PKG_NAME")),
         Some(env!("CARGO_PKG_VERSION")),
         options,
         per_call,
-        Vec::new(),
+        crate::debug_log::policy().into_iter().collect(),
         None,
     )
+}
+
+/// A bare `GET` of `url`, for another module's policy tests: the guard
+/// keeps every `Method::` in this file.
+#[cfg(test)]
+pub(crate) fn get_for_test(url: Url) -> Request {
+    Request::new(url, Method::Get)
 }
 
 /// Split an ARM list body into its `value` array and `nextLink`.

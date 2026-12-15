@@ -318,6 +318,7 @@ nebaz get vm-1 --in vm --section access --section related
 nebaz changes --since 6h                    # what changed, subscription-wide
 nebaz audit --fail-on high                  # exit 3 on a finding at or above high
 nebaz doctor -o md                          # proxy, certificates, az login, ARM, Graph, GitHub: each failure in full
+nebaz --debug nebaz.log ls eg               # also log every request: path, status, error code, request id
 ```
 
 `get` shows what the detail pane shows, driving the same app without a
@@ -373,6 +374,11 @@ for one run.
   the OS certificate store (so a TLS-inspecting proxy's root CA that IT
   installed is trusted; on Linux and WSL, the system CA bundle or
   `SSL_CERT_FILE`). `nebaz doctor -o md` shows what fails and why.
+- **A tab shows `⚠`, or a call fails:** run with `--debug FILE` (the TUI
+  or any subcommand). It appends one line per request with the path,
+  api-version, status, timing, request ids and the error's code and
+  message, so `grep status=4 FILE` finds the failing call. It never writes
+  a token, a query value or a response body, and the file is owner-only.
 
 ---
 

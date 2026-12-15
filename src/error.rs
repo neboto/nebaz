@@ -111,7 +111,7 @@ impl From<azure_core::Error> for Error {
 /// The `code` and `message` of an ARM or Graph error body, under `error`
 /// or at the top level; `None` when the body says neither (an HTML proxy
 /// page, an empty 404), so the caller falls back to the SDK's text.
-fn service_error(body: &[u8]) -> Option<(String, String)> {
+pub(crate) fn service_error(body: &[u8]) -> Option<(String, String)> {
     let v: serde_json::Value = serde_json::from_slice(body).ok()?;
     let detail = v.get("error").filter(|e| e.is_object()).unwrap_or(&v);
     let text = |k: &str| detail.get(k).and_then(|x| x.as_str()).map(str::trim).filter(|s| !s.is_empty());

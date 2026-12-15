@@ -8,6 +8,7 @@ mod bookmarks;
 mod cli;
 mod commands;
 mod config;
+mod debug_log;
 mod demo;
 mod editor;
 mod error;
@@ -52,6 +53,14 @@ fn main() -> Result<()> {
         .enable_all()
         .build()
         .expect("failed to build tokio runtime");
+    // `--debug FILE`: on before any pipeline is built, so every request
+    // is in it. A file that can't be opened stops here, before the TUI.
+    if let Some(path) = &cli.debug {
+        if let Err(e) = debug_log::init(path) {
+            eprintln!("nebaz: --debug {}: {e}", path.display());
+            std::process::exit(2);
+        }
+    }
     // `open` / `--bookmark` name a place: check it before the TUI takes the
     // screen, so a typo exits with the reason (code 2, like a bad `get`).
     if let Err(e) = check_startup_place(&cli) {

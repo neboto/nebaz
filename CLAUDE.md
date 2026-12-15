@@ -36,6 +36,7 @@ cargo run -- -s vm                  # needs `az login`; -s sub / rg / all / vmss
 cargo run -- ls vm / get <ARM id>   # headless (src/headless.rs): JSON/md to stdout, exit codes in src/headless/contract.json
 cargo run -- open <ARM id> --charts 7d   # the TUI at a resource, a section or its charts (src/open.rs); --bookmark NAME
 cargo run -- doctor -o md           # proxy, certificates, az login, ARM, Graph, the release check: each failure in full
+cargo run -- --debug f.log ls eg    # one line per request (path, status, error code, request ids) in f.log (src/debug_log.rs)
 cargo test                          # unit tests + the read-only guard (tests/readonly_guard.rs)
 NEBAZ_BLESS=1 cargo test contract   # record an addition to the headless output contract
 cargo test --test readonly_guard    # just the guard

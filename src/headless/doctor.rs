@@ -317,6 +317,9 @@ pub(crate) fn render(checks: &[Check], format: OutputFormat) -> String {
                     out.push_str(&format!("- **{}**: {}\n", c.name, c.hint.as_deref().unwrap_or_default()));
                 }
             }
+            if checks.iter().any(|c| c.status == Status::Fail) && crate::debug_log::path().is_none() {
+                out.push_str("\nFor every request's status, error code and request id: `nebaz --debug FILE doctor`.\n");
+            }
             out
         }
     }
@@ -379,5 +382,9 @@ mod tests {
         let md = render(&checks, OutputFormat::Md);
         assert!(md.contains("| arm | fail | a \\| b |"));
         assert!(md.contains("- **arm**: try x"));
+        // A failure points at --debug (never turned on in the test binary).
+        assert!(md.contains("`nebaz --debug FILE doctor`"), "{md}");
+        let fine = render(&checks[..1], OutputFormat::Md);
+        assert!(!fine.contains("--debug"), "{fine}");
     }
 }

@@ -210,6 +210,8 @@ pub struct Session<'a> {
     pub endpoint: Option<&'a str>,
     pub demo: bool,
     pub watch: bool,
+    /// `--debug`'s file: the new pane appends to the same one.
+    pub debug: Option<&'a str>,
 }
 
 /// The `nebaz …` command line (shell-quoted, ready for `sh -c`).
@@ -231,6 +233,9 @@ pub fn nebaz_command(exe: &str, session: &Session, place: Option<&str>) -> Strin
     }
     if session.watch {
         parts.push("-w".to_string());
+    }
+    if let Some(d) = session.debug {
+        parts.extend(["--debug".to_string(), shell_quote(d)]);
     }
     // One update check per run is enough; the first pane already did it.
     parts.push("--no-update-check".to_string());
@@ -523,6 +528,7 @@ mod tests {
             endpoint: Some("https://management.usgovcloudapi.net"),
             demo: false,
             watch: true,
+            debug: None,
         };
         assert_eq!(
             nebaz_command("/opt/bin/nebaz", &session, Some("eyJ9")),
@@ -532,6 +538,12 @@ mod tests {
         // Demo: its own subscriptions, so no -p.
         let demo = Session { demo: true, watch: false, endpoint: None, ..session };
         assert_eq!(nebaz_command("nebaz", &demo, None), "nebaz -s @aks -r westeurope --demo --no-update-check");
+        // --debug: the new pane appends to the same file.
+        let debug = Session { debug: Some("/tmp/my log"), ..demo };
+        assert_eq!(
+            nebaz_command("nebaz", &debug, None),
+            "nebaz -s @aks -r westeurope --demo --debug '/tmp/my log' --no-update-check"
+        );
     }
 
     #[test]
