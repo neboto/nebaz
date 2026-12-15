@@ -1829,7 +1829,7 @@ impl App {
         let epoch = self.lazy.epoch();
         let tx = event_tx.clone();
         let fut = fut();
-        tokio::spawn(async move {
+        let task = tokio::spawn(async move {
             let result = fut.await;
             let apply: Box<dyn FnOnce(&mut App) + Send> = Box::new(move |app: &mut App| {
                 // A lazy fetch that failed for want of a token raises the
@@ -1847,6 +1847,7 @@ impl App {
             });
             let _ = tx.send(Event::Lazy(LazyApply { epoch, apply }));
         });
+        self.lazy.track(task.abort_handle());
     }
 
     /// Fetch the current subscription's locations list (once per

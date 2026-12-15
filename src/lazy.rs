@@ -93,6 +93,11 @@ impl<T> LazyMap<T> {
 #[derive(Default)]
 pub struct LazyStore {
     epoch: u64,
+    /// The fetches started for this store. Replacing the store (a
+    /// subscription switch, a new login) drops it, which aborts the ones
+    /// still running: the epoch already drops their results, and this
+    /// stops the calls (#254).
+    tasks: Tasks,
 
     // ── Scoping ──────────────────────────────────────────────────────────
     /// `GET /subscriptions/{id}/locations`, keyed by subscription id: what
@@ -412,6 +417,31 @@ impl LazyStore {
 
     pub fn epoch(&self) -> u64 {
         self.epoch
+    }
+
+    /// Keep a fetch started for this store, so dropping the store aborts
+    /// it. Finished ones are pruned as new ones arrive.
+    pub fn track(&mut self, task: tokio::task::AbortHandle) {
+        self.tasks.0.retain(|t| !t.is_finished());
+        self.tasks.0.push(task);
+    }
+
+    /// The tracked fetches still running (tests watch them stop).
+    #[cfg(test)]
+    pub fn tasks_in_flight(&self) -> Vec<tokio::task::AbortHandle> {
+        self.tasks.0.iter().filter(|t| !t.is_finished()).cloned().collect()
+    }
+}
+
+/// The store's fetches; aborted when the store goes.
+#[derive(Default)]
+struct Tasks(Vec<tokio::task::AbortHandle>);
+
+impl Drop for Tasks {
+    fn drop(&mut self) {
+        for task in &self.0 {
+            task.abort();
+        }
     }
 }
 
