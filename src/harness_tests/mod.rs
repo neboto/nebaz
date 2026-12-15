@@ -50,6 +50,7 @@ mod keycast_test;
 mod list_ux_test;
 mod search_edit_test;
 mod search_follow_test;
+mod search_top_match_test;
 mod export_test;
 mod advisor_test;
 mod api_management_test;

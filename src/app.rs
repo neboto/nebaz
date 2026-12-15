@@ -498,6 +498,9 @@ pub struct App {
     /// at the end. Edited by `search::line_edit`.
     pub search_cursor_back: usize,
     pending_search: bool,
+    /// The query the list was last rebuilt for: a different one is a new
+    /// search, which lands on its top match (#251).
+    applied_search_query: String,
     /// The sub-tab a `/` search started on: while typing, a tab with no
     /// matches gives way to one that has some, and the search comes back
     /// here once this tab matches again (or on `Esc`). `app/search_follow.rs`.
@@ -827,6 +830,7 @@ impl App {
             search_query: String::new(),
             search_cursor_back: 0,
             pending_search: false,
+            applied_search_query: String::new(),
             search_home_view: None,
             sub_tab_match_counts: Vec::new(),
             search_history: Vec::new(),
@@ -1488,7 +1492,12 @@ impl App {
     pub fn update_search(&mut self) {
         // The list selection is positional: a rebuild cancels it.
         self.list_visual_anchor = None;
-        let keep_id = self.get_selected_resource_id();
+        // A new query lands on its top match; any other rebuild (a page
+        // streaming in, watch, a sort, a filter, clearing the query) keeps
+        // the highlighted row (#251; neboto-tui#391).
+        let new_search = !self.search_query.is_empty() && self.search_query != self.applied_search_query;
+        self.applied_search_query.clone_from(&self.search_query);
+        let keep_id = if new_search { None } else { self.get_selected_resource_id() };
         let search_text = match self.sync_all_search() {
             all_search::AllSearchStep::Left => return,
             all_search::AllSearchStep::On(text) => text,
