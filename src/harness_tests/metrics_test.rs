@@ -121,3 +121,76 @@ async fn a_type_with_no_default_set_opens_on_the_picker() {
     h.press(KeyCode::Esc).await;
     assert!(h.app.metrics.is_none());
 }
+
+/// #253: the charts don't trap you. `⌫` goes back from them, `Ctrl-F`
+/// returns to them at their window and row, and a place picked in the
+/// jump list (`` ` ``) from them is left the same way: `⌫` reopens them.
+#[tokio::test]
+async fn history_leaves_the_charts_and_back_reopens_them_as_they_were() {
+    let mut h = Harness::new().await;
+    h.open(JumpView::VirtualMachines).await;
+    h.land(vec![mocks::vm("vm-1", "westeurope")]).await;
+    h.press(KeyCode::Tab).await;
+    assert_eq!(h.app.current_view, JumpView::Disks);
+    h.land(vec![mocks::disk("disk-1", "westeurope")]).await;
+    h.press(KeyCode::Char('1')).await;
+    assert_eq!(h.app.current_view, JumpView::VirtualMachines);
+
+    h.press(KeyCode::Char('m')).await;
+    h.press(KeyCode::Char('4')).await;
+    land_series(&mut h, fixture()).await;
+    h.press(KeyCode::Char('j')).await;
+    let row = h.app.metrics.as_ref().unwrap().selected;
+    assert_eq!(row, 1);
+
+    // ⌫ goes back, out of the charts.
+    h.press(KeyCode::Backspace).await;
+    assert!(h.app.metrics.is_none(), "back closes the charts");
+    assert_eq!(h.app.current_view, JumpView::Disks);
+
+    // Forward comes back to them as they were.
+    h.press_key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::CONTROL)).await;
+    assert_eq!(h.app.current_view, JumpView::VirtualMachines);
+    let st = h.app.metrics.as_ref().expect("forward reopens the charts");
+    assert_eq!((st.window, st.selected), (MetricWindow::SevenDays, row));
+    assert!(st.loading, "and fetches them");
+
+    // The jump list opens from the charts; its oldest entry is the disks.
+    h.press(KeyCode::Char('`')).await;
+    assert!(h.app.jump_list_visible);
+    h.press(KeyCode::Char('G')).await;
+    h.press(KeyCode::Char('j')).await;
+    h.press(KeyCode::Enter).await;
+    assert_eq!(h.app.current_view, JumpView::Disks);
+    assert!(h.app.metrics.is_none());
+
+    // Ctrl-O back: the charts again, same window and row.
+    h.press_key(KeyEvent::new(KeyCode::Char('o'), KeyModifiers::CONTROL)).await;
+    assert_eq!(h.app.current_view, JumpView::VirtualMachines);
+    let st = h.app.metrics.as_ref().expect("back reopens the charts");
+    assert_eq!((st.window, st.selected), (MetricWindow::SevenDays, row));
+    assert!(h.app.details_focused);
+}
+
+/// A metric picked with `a` comes back as that metric, not the default set.
+#[tokio::test]
+async fn back_reopens_a_picked_metric() {
+    let mut h = Harness::new().await;
+    h.open(JumpView::VirtualMachines).await;
+    h.land(vec![mocks::vm("vm-1", "westeurope")]).await;
+    h.press(KeyCode::Tab).await;
+    h.land(vec![mocks::disk("disk-1", "westeurope")]).await;
+    h.press(KeyCode::Char('1')).await;
+
+    h.press(KeyCode::Char('m')).await;
+    let picked = vec![h.app.metrics.as_ref().unwrap().queries[2].clone()];
+    h.app.metrics.as_mut().unwrap().queries = picked.clone();
+    h.app.metrics.as_mut().unwrap().curated = false;
+
+    h.press(KeyCode::Backspace).await;
+    assert_eq!(h.app.current_view, JumpView::Disks);
+    h.press_key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::CONTROL)).await;
+    let st = h.app.metrics.as_ref().expect("forward reopens the charts");
+    assert_eq!(st.queries, picked);
+    assert!(!st.curated);
+}
