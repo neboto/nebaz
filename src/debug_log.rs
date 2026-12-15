@@ -274,8 +274,8 @@ mod tests {
         let (ok, _) = run(Answer(StatusCode::Ok, r#"{"value":[{"name":"SECRET-BODY"}]}"#)).await;
         let (fail, _) = run(Answer(StatusCode::NotFound, r#"{"error":{"code":"NotFound","message":"gone"}}"#)).await;
         for text in [&ok, &fail] {
-            for secret in ["SECRET-TOKEN", "Bearer", "secret-name", "SECRET-COOKIE", "SECRET-BODY"] {
-                assert!(!text.contains(secret), "{secret} leaked: {text}");
+            for planted in ["SECRET-TOKEN", "Bearer", "secret-name", "SECRET-COOKIE", "SECRET-BODY"] {
+                assert!(!text.contains(planted), "a planted value leaked into: {text}");
             }
         }
         assert!(ok.contains(" status=200 ") && !ok.contains("code="), "{ok}");
