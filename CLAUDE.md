@@ -216,6 +216,8 @@ public way in to the same restore: `open::plan` builds the `Place` before
 the TUI starts (a typo exits 2), `PendingPlace` carries the section, the
 chart window and metric, and a name given with `--in` resolves once the
 list has loaded. `open`'s flags are in the headless contract; `--at` is not.
+`Ctrl-Y` copies the way back (`open::open_command`, `App::copy_open_command`),
+which `plan` reads back to the same place (a contract test holds that).
 `|` is checked ahead of the in-pane views; one that takes typed text must
 keep it a character there. The guard lets `src/split.rs` start a process.
 

@@ -104,6 +104,46 @@ pub fn plan(args: &OpenArgs) -> Result<(Place, OpenRequest), String> {
     Ok((Place { loc, chart_window, chart_metric: None }, req))
 }
 
+/// Where you are, as `Ctrl-Y` copies it (#252, neboto #377): a resource,
+/// and the section or the charts open on it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Here<'a> {
+    pub id: &'a str,
+    /// The detail section, when the pane has the focus and no charts.
+    pub section: Option<&'a str>,
+    /// The charts' window and the row the cursor is on (a default-set
+    /// row only: `--metric` looks in the default set).
+    pub charts: Option<(MetricWindow, Option<&'a str>)>,
+    pub full: bool,
+    pub demo: bool,
+}
+
+/// The `nebaz open …` command that comes back to `here`, for a teammate
+/// or another terminal: `plan` reads it back to the same place. The
+/// subscription is the id's own; `--demo` picks the made-up tenant.
+pub fn open_command(here: &Here) -> String {
+    use crate::azure::resource::shell_quote;
+    let mut parts = vec!["nebaz".to_string()];
+    if here.demo {
+        parts.push("--demo".into());
+    }
+    parts.extend(["open".to_string(), shell_quote(here.id)]);
+    match (here.charts, here.section) {
+        (Some((window, metric)), _) => {
+            parts.extend(["--charts".to_string(), window.label().to_string()]);
+            if let Some(m) = metric {
+                parts.extend(["--metric".to_string(), shell_quote(m)]);
+            }
+        }
+        (None, Some(s)) => parts.extend(["--section".to_string(), shell_quote(s)]),
+        (None, None) => {}
+    }
+    if here.full {
+        parts.push("--full".into());
+    }
+    parts.join(" ")
+}
+
 /// `--bookmark NAME`: the saved bookmark NAME picks. Matched against each
 /// bookmark's label (`Virtual machines · vm-web-1`) and the id it holds,
 /// any case: an exact label or id first, then a label containing NAME,

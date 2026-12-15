@@ -438,3 +438,29 @@ async fn enter_on_a_next_hop_to_a_cloud_ngfw_jumps_to_the_firewall() {
     assert_eq!(h.app.current_view, JumpView::CloudNgfws);
     assert_eq!(h.selected_id().as_deref(), Some(ngfw_id.as_str()), "the warm list lands the jump at once");
 }
+
+/// #252: `Ctrl-Y` copies the `nebaz open` command for here: the row from
+/// the list, plus the section from the pane, plus the charts' window and
+/// row from the charts.
+#[tokio::test]
+async fn ctrl_y_copies_the_open_command_for_here() {
+    let ctrl_y = KeyEvent::new(KeyCode::Char('y'), KeyModifiers::CONTROL);
+    let mut h = Harness::new().await;
+    h.open(JumpView::VirtualMachines).await;
+    h.land(vec![vm("vm-1", "westeurope")]).await;
+    let id = arm_id("Microsoft.Compute/virtualMachines/vm-1");
+
+    h.press_key(ctrl_y).await;
+    assert_eq!(h.app.clipboard.last(), Some(format!("nebaz open {id}").as_str()));
+
+    h.press(KeyCode::Enter).await;
+    let related = h.section_labels().iter().position(|l| *l == "Related").unwrap();
+    h.press(KeyCode::Char(crate::sections::key_for(related).unwrap())).await;
+    h.press_key(ctrl_y).await;
+    assert_eq!(h.app.clipboard.last(), Some(format!("nebaz open {id} --section Related").as_str()));
+
+    h.press(KeyCode::Char('m')).await;
+    h.press(KeyCode::Char('4')).await;
+    h.press_key(ctrl_y).await;
+    assert_eq!(h.app.clipboard.last(), Some(format!("nebaz open {id} --charts 7d --metric CPU").as_str()));
+}

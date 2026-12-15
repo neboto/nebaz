@@ -250,6 +250,42 @@ fn the_skill_examples_parse() {
     assert!(seen >= 5, "only {seen} examples found in SKILL.md");
 }
 
+/// #252: what `Ctrl-Y` copies parses (clap) and plans (`open::plan`)
+/// back to the same place: the row, the section or the charts, `--full`,
+/// `--demo`, an id that needs quoting.
+#[test]
+fn the_copied_open_command_plans_back_to_the_same_place() {
+    use crate::azure::metrics::MetricWindow;
+    use crate::open::{open_command, plan, Here, OpenRequest};
+    const VM: &str = "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-app(1)/providers/Microsoft.Compute/virtualMachines/vm-web-1";
+    let read_back = |here: &Here| {
+        let line = open_command(here);
+        let cli = Cli::try_parse_from(shell_words(&line)).unwrap_or_else(|e| panic!("{line}\n{e}"));
+        let Some(crate::cli::Command::Open(args)) = cli.command else { panic!("not an open: {line}") };
+        let (place, req) = plan(&args).unwrap_or_else(|e| panic!("{line}\n{e}"));
+        assert_eq!(place.loc.selected_id.as_deref(), Some(VM), "{line}");
+        assert_eq!(place.loc.view, Some(crate::azure::service::JumpView::VirtualMachines));
+        assert_eq!(cli.demo, here.demo, "{line}");
+        (place.chart_window, req)
+    };
+
+    assert_eq!(read_back(&Here { id: VM, ..Default::default() }), (None, OpenRequest::default()));
+
+    let (window, req) = read_back(&Here { id: VM, section: Some("Network"), full: true, ..Default::default() });
+    assert_eq!(window, None);
+    assert_eq!(req, OpenRequest { section: Some("Network".into()), full: true, ..Default::default() });
+
+    let charts = Some((MetricWindow::SevenDays, Some("Network in")));
+    // The charts win over a section: `open` takes one or the other.
+    let (window, req) = read_back(&Here { id: VM, section: Some("Overview"), charts, demo: true, ..Default::default() });
+    assert_eq!(window, Some(MetricWindow::SevenDays));
+    assert_eq!(req, OpenRequest { charts: true, metric: Some("Network in".into()), ..Default::default() });
+
+    let (window, req) = read_back(&Here { id: VM, charts: Some((MetricWindow::OneHour, None)), ..Default::default() });
+    assert_eq!(window, Some(MetricWindow::OneHour));
+    assert_eq!(req, OpenRequest { charts: true, ..Default::default() });
+}
+
 /// Split on whitespace, honouring single and double quotes (enough for
 /// the examples; no escapes).
 fn shell_words(line: &str) -> Vec<String> {

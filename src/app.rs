@@ -4362,6 +4362,13 @@ impl App {
             return;
         }
 
+        // `Ctrl-Y` copies `nebaz open …` for here from either pane and
+        // every in-pane view, unless the detail filter is being typed.
+        if key.code == KeyCode::Char('y') && key.modifiers.contains(KeyModifiers::CONTROL) && !self.detail_search_active {
+            self.copy_open_command();
+            return;
+        }
+
         // `|` splits out from every in-pane view (they take every other
         // key), at the place behind it; the charts reopen at their window.
         if key.code == KeyCode::Char('|') && self.in_pane_view_open() {

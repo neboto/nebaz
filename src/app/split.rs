@@ -193,6 +193,37 @@ impl App {
         }
     }
 
+    /// `Ctrl-Y` (#252, neboto #377): copy the `nebaz open …` command for
+    /// this place: the row, and the section or the charts open on it.
+    pub(super) fn copy_open_command(&mut self) {
+        let Some(r) = self.get_selected_resource() else {
+            self.error_message = Some("No resource selected".into());
+            return;
+        };
+        let id = r.id().to_string();
+        if !super::is_arm_id(&id) || crate::azure::service::JumpView::landing_for_arm_id(&id).is_none() {
+            self.error_message = Some(format!("No nebaz open for a {}", r.resource_type()));
+            return;
+        }
+        let charts = self.metrics.as_ref().map(|st| {
+            let metric = st.queries.get(st.selected).filter(|_| st.curated && !st.waf_on && st.picker.is_none());
+            (st.window, metric.map(|q| q.label.as_str()))
+        });
+        let section = self
+            .selected_descriptor()
+            .filter(|_| self.details_focused)
+            .and_then(|d| d.sections.get(self.detail_section_idx))
+            .map(|s| s.label);
+        let cmd = crate::open::open_command(&crate::open::Here {
+            id: &id,
+            section,
+            charts,
+            full: self.details_focused && self.layout_mode == super::LayoutMode::DetailsOnly,
+            demo: self.azure_clients.is_demo(),
+        });
+        self.copy_to_clipboard(&cmd, "the nebaz open command");
+    }
+
     /// An in-pane view (`N`, `U`, `m`, `W`) has the keys; `|` is checked
     /// ahead of them. None of them takes typed text today: one that does
     /// must keep `|` a character while it is.

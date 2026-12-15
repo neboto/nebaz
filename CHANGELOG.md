@@ -11,6 +11,7 @@ section here.
 
 ## Unreleased
 
+- **`Ctrl-Y`** copies the `nebaz open …` command for where you are: the resource, and the section or the charts at their window and metric. Paste it to a teammate or into another terminal.
 - **Charts** (`m`): `⌫` / `Ctrl-O`, `Ctrl-F` and `` ` `` work from the charts, and going back to a place you left from them reopens the charts at the same window, metric and row.
 - **Search** (`/`): a new query lands on its best match, not on the row you were on that still matches. A page streaming in, watch or a sort still keeps your row.
 - Switching subscription (`P`) stops the reads still running for the one you left, including what `r` in `@audit` started, instead of letting them page ARM to the end.

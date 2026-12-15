@@ -238,6 +238,7 @@ strings, app settings and secret values are never fetched.
 | `,` | macros (record, replay; `--macro NAME` on startup) |
 | `:` | command picker: run any key by name (`:m` metrics; the keys that work on the selection lead; `⏎` presses the key) |
 | `\|` | split out: this place (row, section, subscription; the charts at their window) in a second nebaz beside this one: a new pane in tmux, zellij, WezTerm, kitty, iTerm or Ghostty (macOS); a window or tab in Alacritty, Terminal, GNOME Terminal, Konsole or foot; config `split_command` for anything else. With no terminal to split, the command is copied |
+| `Ctrl-Y` | copy the `nebaz open …` command for this place (the row, and the section or the charts' window and metric; `--demo` in the demo), to paste to a teammate or into another terminal |
 | `M` · `b` · `?` · `q` | messages · banner · help (type to filter it: `log`, `copy`, `mouse`; leads with **Here**, the keys that work on the selection) · quit |
 
 **List pane**
@@ -331,7 +332,8 @@ Every subcommand takes `--demo` too.
 
 `open` is the one subcommand that starts the TUI: at a resource's detail
 pane, a section of it, or its charts. Its flags are pinned in the same
-contract, so a script or a tmux layout can rely on them.
+contract, so a script or a tmux layout can rely on them. `Ctrl-Y` in the
+TUI copies the command for where you are.
 
 ```bash
 nebaz open /subscriptions/…/virtualMachines/vm-1            # the detail pane
