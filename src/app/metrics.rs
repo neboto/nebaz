@@ -6,7 +6,7 @@
 use super::{App, LayoutMode, PAGE_STEP};
 use crate::azure::metrics::{
     curated_queries, definitions_path, fetch_series, is_arm_resource, metrics_path, now_minute, parse_definitions,
-    short_error, supports_metrics, METRICS_API_VERSION,
+    short_error, supports_metrics, MetricQuery, MetricWindow, METRICS_API_VERSION,
 };
 use crate::azure::resource::Resource;
 use crate::azure::services::edge::{AppGatewayRow, FrontDoorProfileRow, WafPolicyRow};
@@ -299,7 +299,43 @@ impl App {
         });
     }
 
-    fn close_metrics(&mut self) {
+    /// Going back to a place left from the charts (`NavLens::Charts`):
+    /// they open at the window they had, on the metric picked with `a` or
+    /// off the WAF view when it was, the cursor on the same row.
+    pub(super) fn reopen_charts(
+        &mut self,
+        window: MetricWindow,
+        picked: Option<Vec<MetricQuery>>,
+        waf_on: bool,
+        row: usize,
+        event_tx: &mpsc::UnboundedSender<Event>,
+    ) {
+        self.metrics_window = window;
+        self.open_metrics(event_tx);
+        let Some(st) = self.metrics.as_mut() else {
+            return;
+        };
+        let refetch = if let Some(queries) = picked {
+            st.picker = None;
+            st.waf_on = false;
+            st.queries = queries;
+            st.curated = false;
+            st.series.clear();
+            true
+        } else if st.waf_on && !waf_on && !st.queries.is_empty() {
+            st.waf_on = false;
+            true
+        } else {
+            false
+        };
+        st.selected = row;
+        // The new fetch supersedes the one `open_metrics` started.
+        if refetch {
+            self.fetch_metrics(event_tx);
+        }
+    }
+
+    pub(super) fn close_metrics(&mut self) {
         self.metrics = None;
         self.chart_timeline = None;
         if self.layout_mode == LayoutMode::DetailsOnly {
@@ -309,6 +345,14 @@ impl App {
 
     /// Keys while the metrics view owns the detail pane.
     pub(super) fn handle_metrics_key(&mut self, key: KeyEvent, event_tx: &mpsc::UnboundedSender<Event>) {
+        // ⌫ walks history as from the detail pane (#253); with nothing
+        // behind, it closes the charts as `h` does.
+        if key.code == KeyCode::Backspace {
+            return match self.nav_back_index() {
+                Some(_) => self.nav_back(event_tx),
+                None => self.close_metrics(),
+            };
+        }
         let Some(st) = self.metrics.as_mut() else {
             return;
         };
@@ -387,6 +431,14 @@ impl App {
             }
             KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('m') | KeyCode::Char('h') | KeyCode::Left => {
                 self.close_metrics()
+            }
+            // History, as from the detail pane (#253; ⌫ above): the place
+            // left records the charts, so coming back reopens them.
+            KeyCode::Char('o') if ctrl => self.nav_back(event_tx),
+            KeyCode::Char('f') if ctrl => self.nav_forward(event_tx),
+            KeyCode::Char('`') => {
+                self.jump_list_visible = true;
+                self.jump_list_selected = 0;
             }
             KeyCode::Char(']') => {
                 st.window = st.window.next();

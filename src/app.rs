@@ -312,6 +312,14 @@ pub enum NavLens {
         include_all: bool,
         row: Option<String>,
     },
+    /// `m`: its window, the metric picked with `a` (`None`: the default
+    /// set), whether the WAF view was on, and the chart row (#253).
+    Charts {
+        window: crate::azure::metrics::MetricWindow,
+        picked: Option<Vec<crate::azure::metrics::MetricQuery>>,
+        waf_on: bool,
+        row: usize,
+    },
 }
 
 /// Cap on the navigation timeline length (oldest entries drop off the front).
@@ -3523,6 +3531,14 @@ impl App {
 
     /// The lens open over the detail pane, for `current_nav_location`.
     fn current_nav_lens(&self) -> Option<NavLens> {
+        if let Some(st) = &self.metrics {
+            return Some(NavLens::Charts {
+                window: st.window,
+                picked: (!st.curated && !st.waf_on && !st.queries.is_empty()).then(|| st.queries.clone()),
+                waf_on: st.waf_on,
+                row: st.selected,
+            });
+        }
         if let Some(st) = &self.network_lens {
             return Some(NavLens::Network { direction: st.direction, row: st.selected_line().map(|l| l.key()) });
         }
@@ -3568,12 +3584,16 @@ impl App {
                     st.rebuild();
                 }
             }
+            NavLens::Charts { window, picked, waf_on, row } => self.reopen_charts(window, picked, waf_on, row, event_tx),
         }
     }
 
-    /// Close whichever of `N`, `U` and `W` is open (a jump leaves it; the
-    /// place it left recorded it first).
+    /// Close whichever of `N`, `U`, `m` and `W` is open (a jump leaves it;
+    /// the place it left recorded it first).
     fn close_lenses(&mut self) {
+        if self.metrics.is_some() {
+            self.close_metrics();
+        }
         if self.network_lens.is_some() {
             self.close_network_lens();
         }

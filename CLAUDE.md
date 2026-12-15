@@ -180,8 +180,8 @@ sub-tab, else **All resources** for a top-level resource nebaz does not
 browse yet; a child of an unbrowsed type is in no list, so its id is
 copied instead. In All resources, Enter on a browsed row opens it in its
 typed tab. A jump records the place it leaves with the open lens (`N`,
-`U`, `W`: `NavLocation::lens`, `NavLens`) before closing it, so back
-reopens the lens on that row; the lens is history only (`#[serde(skip)]`),
+`U`, `W`, the `m` charts at their window and row: `NavLocation::lens`,
+`NavLens`) before closing it, so back reopens the lens on that row; the lens is history only (`#[serde(skip)]`),
 never in a bookmark or a `|` place (#229).
 
 **Keys, help and hints** (`src/commands.rs`, #149): one table of rows
