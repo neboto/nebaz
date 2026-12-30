@@ -126,7 +126,7 @@ jobs:
         with:
           key: ${{ matrix.target }}
 
-      - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         if: matrix.build-tool == 'cross'
         with:
           tool: cross
@@ -139,7 +139,7 @@ jobs:
       # together.
       - name: Build and upload
         id: build
-        uses: taiki-e/upload-rust-binary-action@f0d45ae91ee7b8ee928de7a9d04d893a08bcbec6 # v1.30.2
+        uses: taiki-e/upload-rust-binary-action@9c415d4c67bf4e6c1b9887d871740f1a1414200d # v1.31.0
         with:
           bin: nebaz
           target: ${{ matrix.target }}
